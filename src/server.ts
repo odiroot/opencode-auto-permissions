@@ -50,8 +50,10 @@ const v2Plugin = V2Plugin.define({
 
     if (current.runtime === "stable") return
     if (context.location?.directory === REVIEWER_DIRECTORY) return
-    const evaluate = supportsEvaluateReview(context)
-    if (!evaluate && !supportsServerV2Review(context)) return
+    const events = supportsServerV2Review(context)
+    // In shadow mode, let the user answer immediately while the reviewer observes.
+    const evaluate = supportsEvaluateReview(context) && !(current.shadow && events)
+    if (!evaluate && !events) return
 
     const rpcRegistration = await registerSettingsRpc((context as any).rpc, settings, async () => {
       current = settings.config

@@ -12,6 +12,7 @@ export interface Config {
   timeoutMs: number
   userMessageCount: number
   shadow: boolean
+  askOnUncertainty: boolean
   sessionApprovals: boolean
   runtime: "auto" | "stable" | "v2"
   diagnosticsPath: string | undefined
@@ -58,6 +59,7 @@ export function readConfig(options: Readonly<Record<string, unknown>>): ConfigRe
         issue,
       ),
       shadow: options.shadow === true,
+      askOnUncertainty: options.askOnUncertainty === true,
       sessionApprovals: options.sessionApprovals !== false,
       runtime: parseRuntime(options.runtime, issue),
       diagnosticsPath: parseDiagnosticsPath(options.debug, issue),

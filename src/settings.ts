@@ -14,7 +14,7 @@ const EDITABLE_KEYS = [
   "debug",
 ] as const
 type EditableKey = (typeof EDITABLE_KEYS)[number]
-const FILE_KEYS = [...EDITABLE_KEYS, "runtime"] as const
+const FILE_KEYS = [...EDITABLE_KEYS, "askOnUncertainty", "runtime"] as const
 
 const DEFAULTS: Record<EditableKey, unknown> = {
   model: undefined,
