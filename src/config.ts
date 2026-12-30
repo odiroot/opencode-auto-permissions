@@ -4,6 +4,7 @@ import { defaultDiagnosticsPath } from "./diagnostics.ts"
 const DEFAULT_TIMEOUT_MS = 30_000
 const MAX_TIMEOUT_MS = 300_000
 const DEFAULT_USER_MESSAGE_COUNT = 8
+const DEFAULT_MAX_SCRIPT_CHARS = 16_000
 
 export interface Config {
   model: ReviewModel | undefined
@@ -14,6 +15,8 @@ export interface Config {
   shadow: boolean
   askOnUncertainty: boolean
   sessionApprovals: boolean
+  scriptInspection: boolean
+  maxScriptChars: number
   runtime: "auto" | "stable" | "v2"
   diagnosticsPath: string | undefined
 }
@@ -61,6 +64,15 @@ export function readConfig(options: Readonly<Record<string, unknown>>): ConfigRe
       shadow: options.shadow === true,
       askOnUncertainty: options.askOnUncertainty === true,
       sessionApprovals: options.sessionApprovals !== false,
+      scriptInspection: options.scriptInspection === true,
+      maxScriptChars: boundedInteger(
+        options.maxScriptChars,
+        DEFAULT_MAX_SCRIPT_CHARS,
+        1_000,
+        100_000,
+        "maxScriptChars",
+        issue,
+      ),
       runtime: parseRuntime(options.runtime, issue),
       diagnosticsPath: parseDiagnosticsPath(options.debug, issue),
     },

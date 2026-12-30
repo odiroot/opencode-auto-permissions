@@ -8,9 +8,11 @@ type Values = {
   variant: string
   timeoutMs: number
   userMessageCount: number
+  maxScriptChars: number
   shadow: boolean
   askOnUncertainty: boolean
   sessionApprovals: boolean
+  scriptInspection: boolean
   debug: boolean
 }
 
@@ -34,9 +36,11 @@ type Draft = {
   variant: string
   timeoutMs: string
   userMessageCount: string
+  maxScriptChars: string
   shadow: boolean
   askOnUncertainty: boolean
   sessionApprovals: boolean
+  scriptInspection: boolean
   debug: boolean
 }
 
@@ -48,9 +52,11 @@ function draftFrom(values: Values): Draft {
     variant: values.variant,
     timeoutMs: String(values.timeoutMs),
     userMessageCount: String(values.userMessageCount),
+    maxScriptChars: String(values.maxScriptChars),
     shadow: values.shadow,
     askOnUncertainty: values.askOnUncertainty,
     sessionApprovals: values.sessionApprovals,
+    scriptInspection: values.scriptInspection,
     debug: values.debug,
   }
 }
@@ -61,9 +67,11 @@ function toValues(draft: Draft): Values {
     variant: draft.variant,
     timeoutMs: Number(draft.timeoutMs),
     userMessageCount: Number(draft.userMessageCount),
+    maxScriptChars: Number(draft.maxScriptChars),
     shadow: draft.shadow,
     askOnUncertainty: draft.askOnUncertainty,
     sessionApprovals: draft.sessionApprovals,
+    scriptInspection: draft.scriptInspection,
     debug: draft.debug,
   }
 }
@@ -205,7 +213,7 @@ export default plugin.defineWindow((ctx: any) => {
   }
 
   function textRow(
-    key: "model" | "variant" | "timeoutMs" | "userMessageCount",
+    key: "model" | "variant" | "timeoutMs" | "userMessageCount" | "maxScriptChars",
     title: string,
     description: string,
     placeholder: string,
@@ -240,7 +248,7 @@ export default plugin.defineWindow((ctx: any) => {
   }
 
   function switchRow(
-    key: "shadow" | "askOnUncertainty" | "sessionApprovals" | "debug",
+    key: "shadow" | "askOnUncertainty" | "sessionApprovals" | "scriptInspection" | "debug",
     title: string,
     description: string,
   ) {
@@ -317,6 +325,18 @@ export default plugin.defineWindow((ctx: any) => {
           "Show a permission prompt when the reviewer needs a human to clarify scope or authorization.",
         ),
         switchRow(
+          "scriptInspection",
+          "Script inspection",
+          "Send the contents of local scripts a shell command would run to the reviewer.",
+        ),
+        textRow(
+          "maxScriptChars",
+          "Max script chars",
+          "Maximum characters read from each script, from 1000 to 100000.",
+          "16000",
+          true,
+        ),
+        switchRow(
           "shadow",
           "Shadow mode",
           "Evaluate and record decisions without answering permission requests.",
@@ -383,6 +403,8 @@ export default plugin.defineWindow((ctx: any) => {
       { id: "variant", title: "Reviewer variant", description: "model variant", keywords: "auto permissions" },
       { id: "sessionApprovals", title: "Session approvals", description: "Reuse narrow approvals", keywords: "auto permissions" },
       { id: "askOnUncertainty", title: "Ask on uncertainty", description: "Prompt when reviewer is unsure", keywords: "auto permissions" },
+      { id: "scriptInspection", title: "Script inspection", description: "Review local script contents", keywords: "auto permissions scripts" },
+      { id: "maxScriptChars", title: "Max script chars", description: "Script review size limit", keywords: "auto permissions scripts" },
       { id: "shadow", title: "Shadow mode", description: "Evaluate without replying", keywords: "auto permissions" },
       { id: "debug", title: "Decision diagnostics", description: "Diagnostics file", keywords: "auto permissions" },
     ],

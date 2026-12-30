@@ -41,12 +41,19 @@ export interface PermissionEvaluation {
   message?: string
 }
 
+export interface InspectedScript {
+  path: string
+  status: "read" | "truncated" | "withheld" | "binary" | "missing" | "unreadable" | "not_a_file" | "unresolved" | "skipped" | "written_by_command"
+  content?: string
+}
+
 export interface ReviewInput {
   request: {
     action: string
     resources: string[]
     sessionPatterns: string[]
     toolInput?: unknown
+    scripts?: InspectedScript[]
   }
   context: {
     rootSessionID: string

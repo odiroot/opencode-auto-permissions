@@ -10,9 +10,11 @@ const defaults: SettingsValues = {
   variant: "",
   timeoutMs: 30_000,
   userMessageCount: 8,
+  maxScriptChars: 16_000,
   shadow: false,
   askOnUncertainty: false,
   sessionApprovals: true,
+  scriptInspection: false,
   debug: false,
 }
 
@@ -38,9 +40,12 @@ describe("settings RPC", () => {
       expect(registration).toBeDefined()
       expect((await handlers.settings({})).values).toEqual(defaults)
 
-      const saved = await handlers.saveSettings({ patch: { shadow: true, askOnUncertainty: true } })
+      const saved = await handlers.saveSettings({
+        patch: { shadow: true, askOnUncertainty: true, scriptInspection: true },
+      })
       expect(saved.ok).toBeTrue()
       expect(saved.view.values.askOnUncertainty).toBeTrue()
+      expect(saved.view.values.scriptInspection).toBeTrue()
       expect(changed).toBe(1)
 
       const rejected = await handlers.saveSettings({ patch: { timeoutMs: 1 } })

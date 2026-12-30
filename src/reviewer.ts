@@ -9,6 +9,7 @@ import {
 } from "./context.ts"
 import { applyDeterministicPolicy } from "./policy.ts"
 import { buildReviewPrompt } from "./prompt.ts"
+import { MAX_SCRIPT_FILES, inspectScripts } from "./scripts.ts"
 import type {
   Decision,
   PermissionEvaluation,
@@ -265,6 +266,48 @@ async function reviewRequest(
   const { config, client, sharedReviews, sessionApprovals, overrides, signal } = runtime
   const input = await collectReviewInput(context, request, config.userMessageCount)
   if (parentSignal.aborted) return null
+  const shell = request.action === "shell" || request.action === "bash"
+  if (config.scriptInspection) {
+    if (shell && input.request.toolInput === undefined) {
+      // Without the command there is no telling which scripts it runs, so leave it to the user.
+      writeDiagnostic(config.diagnosticsPath, {
+        timestamp: new Date().toISOString(),
+        requestID: request.id,
+        sessionID: request.sessionID,
+        event: "left_to_human",
+      })
+      context.showToast?.({
+        title: "Auto Permissions: needs your answer",
+        message: 'The command was unavailable for script inspection. Please see the "Permission required" prompt.',
+        variant: "warning",
+        duration: 8_000,
+      })
+      return null
+    }
+    const scripts = await inspectScripts(input.request.toolInput, input.context.directory, {
+      maxChars: config.maxScriptChars,
+      maxFiles: MAX_SCRIPT_FILES,
+    })
+    if (parentSignal.aborted) return null
+    if (scripts.length > 0) input.request.scripts = scripts
+  }
+
+  if (input.request.scripts?.some((script) => script.status === "truncated")) {
+    // The unread part could do anything, so never reply: the prompt stays open for the user.
+    writeDiagnostic(config.diagnosticsPath, {
+      timestamp: new Date().toISOString(),
+      requestID: request.id,
+      sessionID: request.sessionID,
+      event: "left_to_human",
+    })
+    context.showToast?.({
+      title: "Auto Permissions: needs your answer",
+      message: 'A script is too large to review. Please see the "Permission required" prompt.',
+      variant: "warning",
+      duration: 8_000,
+    })
+    return null
+  }
 
   const policyDecision = applyDeterministicPolicy(input)
   const approvalKey = reusableApprovalKey(config, request, input)
@@ -398,6 +441,8 @@ function eligibleForSessionApproval(
   input: Awaited<ReturnType<typeof collectReviewInput>>,
 ): boolean {
   if (!config.sessionApprovals || request.always.length === 0) return false
+  // A script can change after it was reviewed, so its approval is never reused.
+  if (input.request.scripts) return false
   if (request.always.some((pattern) => isBroadPattern(pattern))) return false
   if ([...request.resources, ...request.always].some((value) => isSensitiveTarget(value))) return false
   if (["read", "glob", "grep", "list", "lsp"].includes(request.action)) return true
@@ -423,7 +468,13 @@ function concurrentReviewKey(
   request: PermissionRequest,
   input: Awaited<ReturnType<typeof collectReviewInput>>,
 ): string {
-  return JSON.stringify([input.context.rootSessionID, request.action, request.resources, input.request.toolInput])
+  return JSON.stringify([
+    input.context.rootSessionID,
+    request.action,
+    request.resources,
+    input.request.toolInput,
+    input.request.scripts,
+  ])
 }
 
 function decisionSource(

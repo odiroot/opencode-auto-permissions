@@ -16,12 +16,25 @@ var valuesSchema = {
     variant: { type: "string" },
     timeoutMs: { type: "number" },
     userMessageCount: { type: "number" },
+    maxScriptChars: { type: "number" },
     shadow: { type: "boolean" },
     askOnUncertainty: { type: "boolean" },
     sessionApprovals: { type: "boolean" },
+    scriptInspection: { type: "boolean" },
     debug: { type: "boolean" }
   },
-  required: ["model", "variant", "timeoutMs", "userMessageCount", "shadow", "askOnUncertainty", "sessionApprovals", "debug"],
+  required: [
+    "model",
+    "variant",
+    "timeoutMs",
+    "userMessageCount",
+    "maxScriptChars",
+    "shadow",
+    "askOnUncertainty",
+    "sessionApprovals",
+    "scriptInspection",
+    "debug"
+  ],
   additionalProperties: false
 };
 var patchSchema = {

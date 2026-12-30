@@ -12,6 +12,8 @@ describe("parseConfig", () => {
       shadow: false,
       askOnUncertainty: false,
       sessionApprovals: true,
+      scriptInspection: false,
+      maxScriptChars: 16_000,
       runtime: "auto",
       diagnosticsPath: undefined,
     })

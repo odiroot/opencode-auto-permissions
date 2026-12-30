@@ -9,9 +9,11 @@ const EDITABLE_KEYS = [
   "variant",
   "timeoutMs",
   "userMessageCount",
+  "maxScriptChars",
   "shadow",
   "askOnUncertainty",
   "sessionApprovals",
+  "scriptInspection",
   "debug",
 ] as const
 type EditableKey = (typeof EDITABLE_KEYS)[number]
@@ -22,9 +24,11 @@ const DEFAULTS: Record<EditableKey, unknown> = {
   variant: undefined,
   timeoutMs: 30_000,
   userMessageCount: 8,
+  maxScriptChars: 16_000,
   shadow: false,
   askOnUncertainty: false,
   sessionApprovals: true,
+  scriptInspection: false,
   debug: false,
 }
 
@@ -33,9 +37,11 @@ export interface SettingsValues {
   variant: string
   timeoutMs: number
   userMessageCount: number
+  maxScriptChars: number
   shadow: boolean
   askOnUncertainty: boolean
   sessionApprovals: boolean
+  scriptInspection: boolean
   debug: boolean
 }
 
@@ -67,7 +73,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function fieldIssues(key: string, value: unknown): ConfigIssue[] {
-  if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals") {
+  if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals" || key === "scriptInspection") {
     return typeof value === "boolean" ? [] : [{ key, message: `Auto Permissions ${key} must be true or false` }]
   }
   return configIssues({ [key]: value })
@@ -137,9 +143,11 @@ function viewFor(
       variant: config.variant ?? "",
       timeoutMs: config.timeoutMs,
       userMessageCount: config.userMessageCount,
+      maxScriptChars: config.maxScriptChars,
       shadow: config.shadow,
       askOnUncertainty: config.askOnUncertainty,
       sessionApprovals: config.sessionApprovals,
+      scriptInspection: config.scriptInspection,
       debug: config.diagnosticsPath !== undefined,
     },
     overridden,
@@ -177,7 +185,7 @@ function patchIssues(input: SettingsPatch): ConfigIssue[] {
       if (value.trim()) raw[key] = value.trim()
       return
     }
-    if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals" || key === "debug") {
+    if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals" || key === "scriptInspection" || key === "debug") {
       if (typeof value !== "boolean") {
         issues.push({ key, message: `Auto Permissions ${key} must be true or false` })
         return
@@ -195,7 +203,7 @@ function patchRaw(input: SettingsPatch): Record<string, unknown> {
   const raw: Record<string, unknown> = {}
   if (typeof input.model === "string" && input.model.trim()) raw.model = input.model.trim()
   if (typeof input.variant === "string" && input.variant.trim()) raw.variant = input.variant.trim()
-  const keys = ["timeoutMs", "userMessageCount", "shadow", "askOnUncertainty", "sessionApprovals", "debug"] as const
+  const keys = ["timeoutMs", "userMessageCount", "maxScriptChars", "shadow", "askOnUncertainty", "sessionApprovals", "scriptInspection", "debug"] as const
   keys.forEach((key) => {
     if (input[key] !== undefined) raw[key] = input[key]
   })

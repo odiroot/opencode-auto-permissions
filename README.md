@@ -141,6 +141,8 @@ The plugin tuple accepts these options:
 | `sessionApprovals` | `true` | Reuse guarded, pattern-specific approvals immediately for the current session. Set `false` for one-time approvals only. |
 | `timeoutMs` | `30000` | Per-model timeout from 100 to 300,000 milliseconds. A fallback gets its own budget, so two model attempts can take up to 10 minutes at the maximum (plus context/reply overhead). Raise this for slow local models. |
 | `userMessageCount` | `8` | Recent user messages included in review context, from 1 to 20. |
+| `scriptInspection` | `false` | Send the contents of local scripts a shell command would run to the reviewer. See [Script Inspection](#script-inspection). |
+| `maxScriptChars` | `16000` | Bytes read from each script, from 1,000 to 100,000. A longer script is not reviewed: the permission prompt is left for you to answer. |
 | `shadow` | `false` | Evaluate and record decisions without replying to permission requests. |
 | `askOnUncertainty` | `false` | Let the reviewer leave a request for a human when its scope or authorization is unclear. |
 | `runtime` | `"auto"` | Diagnostics override: `"auto"`, `"stable"`, or `"v2"`. Leave this on `"auto"` in normal use. |
@@ -168,6 +170,14 @@ Reviewer sessions are standalone rather than children of the active coding sessi
 Concurrent identical requests share one model review. Once a narrow, non-sensitive session pattern is approved, later matching requests in the same root session are approved without another model call. Destructive operations, pushes, publishing, deployments, credential access, and broad wildcard patterns remain one-time decisions.
 
 The plugin does not force a universal reasoning level because variant names differ by provider. Omitting `variant` uses the selected model's variant. Avoid high or maximum reasoning for permission review unless your policy requires unusually complex analysis.
+
+## Script Inspection
+
+Without it, the reviewer judges `python3 cleanup.py` by its name. With `scriptInspection: true`, the plugin reads up to three files the command would run (`python3 x.py`, `bash x.sh`, `uv run x.py`, `source x`, `./x`) and adds them to the review.
+
+The contents go to the reviewer model, so consider where that model runs. Paths that look sensitive (`.env`, `.ssh`, keys, credentials, tokens), including through a symlink, are withheld, and values assigned to secret-like names are redacted. Neither filter is exhaustive. Script commands never reuse a session approval.
+
+Limits: imports and scripts called by scripts are not followed; `python -m`, `npm run`, and `make` targets are not resolved; a file can change between review and execution. This reduces accidents and is not a sandbox. Only `ask` requests are reviewed, so a saved or configured `allow` skips it.
 
 ### Desktop settings
 
