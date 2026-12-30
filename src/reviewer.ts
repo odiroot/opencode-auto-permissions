@@ -33,7 +33,7 @@ export interface ReviewerOverrides {
 export function installReviewer(context: RuntimeContext, overrides: ReviewerOverrides = {}): () => void {
   const initialConfig = parseConfig(context.options)
   const readConfig = overrides.getConfig ?? (() => initialConfig)
-  const client = overrides.client ?? new OpenCodeClientAdapter(context.client, initialConfig.askOnUncertainty)
+  const client = overrides.client ?? new OpenCodeClientAdapter(context.client, () => readConfig().askOnUncertainty)
   const inFlight = new Map<string, AbortController>()
   const sharedReviews = new Map<string, Promise<Decision>>()
   const sessionApprovals = new Set<string>()
@@ -130,7 +130,7 @@ export function installEvaluateReviewer(
 ): () => void {
   const initialConfig = getConfig?.() ?? parseConfig(context.options)
   const readConfig = getConfig ?? (() => initialConfig)
-  const client = new OpenCodeClientAdapter(context.client, initialConfig.askOnUncertainty)
+  const client = new OpenCodeClientAdapter(context.client, () => readConfig().askOnUncertainty)
   const sharedReviews = new Map<string, Promise<Decision>>()
   const sessionApprovals = new Set<string>()
   const controller = new AbortController()

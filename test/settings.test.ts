@@ -11,6 +11,7 @@ const defaults: SettingsValues = {
   timeoutMs: 30_000,
   userMessageCount: 8,
   shadow: false,
+  askOnUncertainty: false,
   sessionApprovals: true,
   debug: false,
 }
@@ -28,11 +29,16 @@ describe("settings file", () => {
       const store = new SettingsStore({}, path)
       expect(store.view().values).toEqual(defaults)
 
-      const result = await store.save({ ...defaults, model: "reviewer/fast", shadow: true })
+      const result = await store.save({ ...defaults, model: "reviewer/fast", shadow: true, askOnUncertainty: true })
       expect(result.ok).toBeTrue()
       expect(store.config.model).toEqual({ providerID: "reviewer", id: "fast" })
       expect(store.config.shadow).toBeTrue()
-      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ model: "reviewer/fast", shadow: true })
+      expect(store.config.askOnUncertainty).toBeTrue()
+      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+        model: "reviewer/fast",
+        shadow: true,
+        askOnUncertainty: true,
+      })
 
       const reset = await store.save({ ...defaults })
       expect(reset.ok).toBeTrue()

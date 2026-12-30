@@ -18,10 +18,11 @@ const valuesSchema = {
     timeoutMs: { type: "number" },
     userMessageCount: { type: "number" },
     shadow: { type: "boolean" },
+    askOnUncertainty: { type: "boolean" },
     sessionApprovals: { type: "boolean" },
     debug: { type: "boolean" },
   },
-  required: ["model", "variant", "timeoutMs", "userMessageCount", "shadow", "sessionApprovals", "debug"],
+  required: ["model", "variant", "timeoutMs", "userMessageCount", "shadow", "askOnUncertainty", "sessionApprovals", "debug"],
   additionalProperties: false,
 } as const
 

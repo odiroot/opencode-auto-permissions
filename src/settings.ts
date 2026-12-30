@@ -10,11 +10,12 @@ const EDITABLE_KEYS = [
   "timeoutMs",
   "userMessageCount",
   "shadow",
+  "askOnUncertainty",
   "sessionApprovals",
   "debug",
 ] as const
 type EditableKey = (typeof EDITABLE_KEYS)[number]
-const FILE_KEYS = [...EDITABLE_KEYS, "askOnUncertainty", "runtime"] as const
+const FILE_KEYS = [...EDITABLE_KEYS, "runtime"] as const
 
 const DEFAULTS: Record<EditableKey, unknown> = {
   model: undefined,
@@ -22,6 +23,7 @@ const DEFAULTS: Record<EditableKey, unknown> = {
   timeoutMs: 30_000,
   userMessageCount: 8,
   shadow: false,
+  askOnUncertainty: false,
   sessionApprovals: true,
   debug: false,
 }
@@ -32,6 +34,7 @@ export interface SettingsValues {
   timeoutMs: number
   userMessageCount: number
   shadow: boolean
+  askOnUncertainty: boolean
   sessionApprovals: boolean
   debug: boolean
 }
@@ -64,7 +67,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function fieldIssues(key: string, value: unknown): ConfigIssue[] {
-  if (key === "shadow" || key === "sessionApprovals") {
+  if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals") {
     return typeof value === "boolean" ? [] : [{ key, message: `Auto Permissions ${key} must be true or false` }]
   }
   return configIssues({ [key]: value })
@@ -135,6 +138,7 @@ function viewFor(
       timeoutMs: config.timeoutMs,
       userMessageCount: config.userMessageCount,
       shadow: config.shadow,
+      askOnUncertainty: config.askOnUncertainty,
       sessionApprovals: config.sessionApprovals,
       debug: config.diagnosticsPath !== undefined,
     },
@@ -173,7 +177,7 @@ function patchIssues(input: SettingsPatch): ConfigIssue[] {
       if (value.trim()) raw[key] = value.trim()
       return
     }
-    if (key === "shadow" || key === "sessionApprovals" || key === "debug") {
+    if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals" || key === "debug") {
       if (typeof value !== "boolean") {
         issues.push({ key, message: `Auto Permissions ${key} must be true or false` })
         return
@@ -191,7 +195,7 @@ function patchRaw(input: SettingsPatch): Record<string, unknown> {
   const raw: Record<string, unknown> = {}
   if (typeof input.model === "string" && input.model.trim()) raw.model = input.model.trim()
   if (typeof input.variant === "string" && input.variant.trim()) raw.variant = input.variant.trim()
-  const keys = ["timeoutMs", "userMessageCount", "shadow", "sessionApprovals", "debug"] as const
+  const keys = ["timeoutMs", "userMessageCount", "shadow", "askOnUncertainty", "sessionApprovals", "debug"] as const
   keys.forEach((key) => {
     if (input[key] !== undefined) raw[key] = input[key]
   })

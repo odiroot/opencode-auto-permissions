@@ -51,12 +51,17 @@ function reviewerSessionPermissions(model: ReviewModel): SessionPermissionRule[]
 }
 
 export class OpenCodeClientAdapter implements ReviewerClient {
-  private readonly schema
-  private readonly choiceList: string
+  private readonly askOnUncertainty: boolean | (() => boolean)
 
-  constructor(private readonly client: any, askOnUncertainty = false) {
-    this.schema = decisionSchema(askOnUncertainty)
-    this.choiceList = this.schema.properties.decision.enum.map((kind) => JSON.stringify(kind)).join(", ")
+  constructor(private readonly client: any, askOnUncertainty: boolean | (() => boolean) = false) {
+    this.askOnUncertainty = askOnUncertainty
+  }
+
+  private decisionFormat() {
+    const enabled = typeof this.askOnUncertainty === "function" ? this.askOnUncertainty() : this.askOnUncertainty
+    const schema = decisionSchema(enabled)
+    const choiceList = schema.properties.decision.enum.map((kind) => JSON.stringify(kind)).join(", ")
+    return { schema, choiceList }
   }
 
   async prewarm(): Promise<void> {
@@ -127,13 +132,14 @@ export class OpenCodeClientAdapter implements ReviewerClient {
       }
       sessionID = created.id
 
+      const { schema, choiceList } = this.decisionFormat()
       const promptBody = {
         model: { providerID: input.model.providerID, modelID: input.model.id },
         variant: input.model.variant,
         agent: REVIEWER_AGENT_ID,
         format: {
           type: "json_schema",
-          schema: this.schema,
+          schema,
           retryCount: 1,
         },
         parts: [{ type: "text", text: input.prompt }],
@@ -155,7 +161,7 @@ export class OpenCodeClientAdapter implements ReviewerClient {
           format: { type: "text" },
           parts: [{
             type: "text",
-            text: `${input.prompt}\n\nStructured output was unavailable. Return only one JSON object without Markdown fences. It must have exactly these three keys:\n- "decision": one of ${this.choiceList}\n- "reasonCode": lower_snake_case, starting with a letter, at most 64 characters\n- "reason": one non-empty sentence, at most 240 characters\n\nExample: {"decision":"allow","reasonCode":"authorized_action","reason":"The action reasonably supports the user's request."}`,
+            text: `${input.prompt}\n\nStructured output was unavailable. Return only one JSON object without Markdown fences. It must have exactly these three keys:\n- "decision": one of ${choiceList}\n- "reasonCode": lower_snake_case, starting with a letter, at most 64 characters\n- "reason": one non-empty sentence, at most 240 characters\n\nExample: {"decision":"allow","reasonCode":"authorized_action","reason":"The action reasonably supports the user's request."}`,
           }],
         }
         const fallbackInput = stable
@@ -247,7 +253,8 @@ export class OpenCodeClientAdapter implements ReviewerClient {
       }, { signal: input.signal }))
       if (!isRecord(session) || typeof session.id !== "string") throw new Error("OpenCode failed to create a reviewer session")
       sessionID = session.id
-      const strictPrompt = `${input.prompt}\n\nReturn only one JSON object without Markdown fences with exactly these keys: "decision" (${this.choiceList}), "reasonCode" (lower_snake_case), and "reason" (one sentence).`
+      const { choiceList } = this.decisionFormat()
+      const strictPrompt = `${input.prompt}\n\nReturn only one JSON object without Markdown fences with exactly these keys: "decision" (${choiceList}), "reasonCode" (lower_snake_case), and "reason" (one sentence).`
       const result = unwrapData(await this.client.session.generate({ sessionID, prompt: strictPrompt }, { signal: input.signal }))
       if (!isRecord(result) || typeof result.text !== "string") throw new Error("OpenCode reviewer returned no text output")
       return JSON.parse(result.text)

@@ -283,6 +283,38 @@ describe("OpenCodeClientAdapter", () => {
     expect(prompts[1].parts[0].text.includes('"ask"')).toBe(askOnUncertainty)
   })
 
+  test("reads askOnUncertainty dynamically for each review", async () => {
+    const prompts: any[] = []
+    let askOnUncertainty = false
+    const client = new OpenCodeClientAdapter({
+      session: {
+        create: async () => ({ data: { id: "ses_review" } }),
+        prompt: async (input: any) => {
+          prompts.push(input)
+          return {
+            data: {
+              info: { structured: { decision: "allow", reasonCode: "ok", reason: "Allowed." } },
+              parts: [],
+            },
+          }
+        },
+        delete: async () => ({ data: true }),
+      },
+    }, () => askOnUncertainty)
+    const review = () => client.generate({
+      prompt: "review",
+      model: { providerID: "example", id: "luna-5.6" },
+      parentSessionID: "ses_parent",
+      signal: new AbortController().signal,
+    })
+
+    await review()
+    askOnUncertainty = true
+    await review()
+    expect(prompts[0].format.schema.properties.decision.enum.includes("ask")).toBeFalse()
+    expect(prompts[1].format.schema.properties.decision.enum.includes("ask")).toBeTrue()
+  })
+
   test("creates the stable reviewer session with a permission ruleset that allows structured output", async () => {
     const creates: any[] = []
     const client = new OpenCodeClientAdapter({

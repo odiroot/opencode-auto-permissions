@@ -9,6 +9,7 @@ type Values = {
   timeoutMs: number
   userMessageCount: number
   shadow: boolean
+  askOnUncertainty: boolean
   sessionApprovals: boolean
   debug: boolean
 }
@@ -34,6 +35,7 @@ type Draft = {
   timeoutMs: string
   userMessageCount: string
   shadow: boolean
+  askOnUncertainty: boolean
   sessionApprovals: boolean
   debug: boolean
 }
@@ -47,6 +49,7 @@ function draftFrom(values: Values): Draft {
     timeoutMs: String(values.timeoutMs),
     userMessageCount: String(values.userMessageCount),
     shadow: values.shadow,
+    askOnUncertainty: values.askOnUncertainty,
     sessionApprovals: values.sessionApprovals,
     debug: values.debug,
   }
@@ -59,6 +62,7 @@ function toValues(draft: Draft): Values {
     timeoutMs: Number(draft.timeoutMs),
     userMessageCount: Number(draft.userMessageCount),
     shadow: draft.shadow,
+    askOnUncertainty: draft.askOnUncertainty,
     sessionApprovals: draft.sessionApprovals,
     debug: draft.debug,
   }
@@ -236,7 +240,7 @@ export default plugin.defineWindow((ctx: any) => {
   }
 
   function switchRow(
-    key: "shadow" | "sessionApprovals" | "debug",
+    key: "shadow" | "askOnUncertainty" | "sessionApprovals" | "debug",
     title: string,
     description: string,
   ) {
@@ -308,6 +312,11 @@ export default plugin.defineWindow((ctx: any) => {
           "Reuse guarded, narrow approvals for the current session.",
         ),
         switchRow(
+          "askOnUncertainty",
+          "Ask on uncertainty",
+          "Show a permission prompt when the reviewer needs a human to clarify scope or authorization.",
+        ),
+        switchRow(
           "shadow",
           "Shadow mode",
           "Evaluate and record decisions without answering permission requests.",
@@ -373,6 +382,7 @@ export default plugin.defineWindow((ctx: any) => {
       { id: "model", title: "Reviewer model", description: "provider/model", keywords: "auto permissions reviewer" },
       { id: "variant", title: "Reviewer variant", description: "model variant", keywords: "auto permissions" },
       { id: "sessionApprovals", title: "Session approvals", description: "Reuse narrow approvals", keywords: "auto permissions" },
+      { id: "askOnUncertainty", title: "Ask on uncertainty", description: "Prompt when reviewer is unsure", keywords: "auto permissions" },
       { id: "shadow", title: "Shadow mode", description: "Evaluate without replying", keywords: "auto permissions" },
       { id: "debug", title: "Decision diagnostics", description: "Diagnostics file", keywords: "auto permissions" },
     ],

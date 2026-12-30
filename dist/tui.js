@@ -485,12 +485,16 @@ function reviewerSessionPermissions(model) {
 
 class OpenCodeClientAdapter {
   client;
-  schema;
-  choiceList;
+  askOnUncertainty;
   constructor(client, askOnUncertainty = false) {
     this.client = client;
-    this.schema = decisionSchema(askOnUncertainty);
-    this.choiceList = this.schema.properties.decision.enum.map((kind) => JSON.stringify(kind)).join(", ");
+    this.askOnUncertainty = askOnUncertainty;
+  }
+  decisionFormat() {
+    const enabled = typeof this.askOnUncertainty === "function" ? this.askOnUncertainty() : this.askOnUncertainty;
+    const schema = decisionSchema(enabled);
+    const choiceList = schema.properties.decision.enum.map((kind) => JSON.stringify(kind)).join(", ");
+    return { schema, choiceList };
   }
   async prewarm() {
     await mkdir2(REVIEWER_DIRECTORY, { recursive: true });
@@ -556,13 +560,14 @@ class OpenCodeClientAdapter {
         throw new Error("OpenCode failed to create a reviewer session");
       }
       sessionID = created.id;
+      const { schema, choiceList } = this.decisionFormat();
       const promptBody = {
         model: { providerID: input.model.providerID, modelID: input.model.id },
         variant: input.model.variant,
         agent: REVIEWER_AGENT_ID,
         format: {
           type: "json_schema",
-          schema: this.schema,
+          schema,
           retryCount: 1
         },
         parts: [{ type: "text", text: input.prompt }]
@@ -586,7 +591,7 @@ class OpenCodeClientAdapter {
             text: `${input.prompt}
 
 Structured output was unavailable. Return only one JSON object without Markdown fences. It must have exactly these three keys:
-- "decision": one of ${this.choiceList}
+- "decision": one of ${choiceList}
 - "reasonCode": lower_snake_case, starting with a letter, at most 64 characters
 - "reason": one non-empty sentence, at most 240 characters
 
@@ -667,9 +672,10 @@ Example: {"decision":"allow","reasonCode":"authorized_action","reason":"The acti
       if (!isRecord3(session) || typeof session.id !== "string")
         throw new Error("OpenCode failed to create a reviewer session");
       sessionID = session.id;
+      const { choiceList } = this.decisionFormat();
       const strictPrompt = `${input.prompt}
 
-Return only one JSON object without Markdown fences with exactly these keys: "decision" (${this.choiceList}), "reasonCode" (lower_snake_case), and "reason" (one sentence).`;
+Return only one JSON object without Markdown fences with exactly these keys: "decision" (${choiceList}), "reasonCode" (lower_snake_case), and "reason" (one sentence).`;
       const result = unwrapData(await this.client.session.generate({ sessionID, prompt: strictPrompt }, { signal: input.signal }));
       if (!isRecord3(result) || typeof result.text !== "string")
         throw new Error("OpenCode reviewer returned no text output");
@@ -931,7 +937,7 @@ ${JSON.stringify(input)}`;
 function installReviewer(context, overrides = {}) {
   const initialConfig = parseConfig(context.options);
   const readConfig = overrides.getConfig ?? (() => initialConfig);
-  const client = overrides.client ?? new OpenCodeClientAdapter(context.client, initialConfig.askOnUncertainty);
+  const client = overrides.client ?? new OpenCodeClientAdapter(context.client, () => readConfig().askOnUncertainty);
   const inFlight = new Map;
   const sharedReviews = new Map;
   const sessionApprovals = new Set;
@@ -1008,7 +1014,7 @@ function installReviewer(context, overrides = {}) {
 function installEvaluateReviewer(context, register, getConfig) {
   const initialConfig = getConfig?.() ?? parseConfig(context.options);
   const readConfig = getConfig ?? (() => initialConfig);
-  const client = new OpenCodeClientAdapter(context.client, initialConfig.askOnUncertainty);
+  const client = new OpenCodeClientAdapter(context.client, () => readConfig().askOnUncertainty);
   const sharedReviews = new Map;
   const sessionApprovals = new Set;
   const controller = new AbortController;
@@ -1388,16 +1394,18 @@ var EDITABLE_KEYS = [
   "timeoutMs",
   "userMessageCount",
   "shadow",
+  "askOnUncertainty",
   "sessionApprovals",
   "debug"
 ];
-var FILE_KEYS = [...EDITABLE_KEYS, "askOnUncertainty", "runtime"];
+var FILE_KEYS = [...EDITABLE_KEYS, "runtime"];
 var DEFAULTS = {
   model: undefined,
   variant: undefined,
   timeoutMs: 30000,
   userMessageCount: 8,
   shadow: false,
+  askOnUncertainty: false,
   sessionApprovals: true,
   debug: false
 };
@@ -1409,7 +1417,7 @@ function isRecord4(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function fieldIssues(key, value) {
-  if (key === "shadow" || key === "sessionApprovals") {
+  if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals") {
     return typeof value === "boolean" ? [] : [{ key, message: `Auto Permissions ${key} must be true or false` }];
   }
   return configIssues({ [key]: value });
@@ -1464,6 +1472,7 @@ function viewFor(options, file, path) {
       timeoutMs: config.timeoutMs,
       userMessageCount: config.userMessageCount,
       shadow: config.shadow,
+      askOnUncertainty: config.askOnUncertainty,
       sessionApprovals: config.sessionApprovals,
       debug: config.diagnosticsPath !== undefined
     },
@@ -1503,7 +1512,7 @@ function patchIssues(input) {
         raw[key] = value.trim();
       return;
     }
-    if (key === "shadow" || key === "sessionApprovals" || key === "debug") {
+    if (key === "shadow" || key === "askOnUncertainty" || key === "sessionApprovals" || key === "debug") {
       if (typeof value !== "boolean") {
         issues.push({ key, message: `Auto Permissions ${key} must be true or false` });
         return;
@@ -1523,7 +1532,7 @@ function patchRaw(input) {
     raw.model = input.model.trim();
   if (typeof input.variant === "string" && input.variant.trim())
     raw.variant = input.variant.trim();
-  const keys = ["timeoutMs", "userMessageCount", "shadow", "sessionApprovals", "debug"];
+  const keys = ["timeoutMs", "userMessageCount", "shadow", "askOnUncertainty", "sessionApprovals", "debug"];
   keys.forEach((key) => {
     if (input[key] !== undefined)
       raw[key] = input[key];
