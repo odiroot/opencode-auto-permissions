@@ -287,65 +287,71 @@ export default plugin.defineWindow((ctx: any) => {
     }
     if (!view || !draft) return []
     const content: any[] = [
-      ui.col({ gap: 2, w: "full" }, [
-        textRow(
-          "model",
-          "Reviewer model",
-          "Optional provider/model override. Leave empty to use the requesting session's model.",
-          "provider/model",
-        ),
-        textRow(
-          "variant",
-          "Reviewer variant",
-          "Optional model variant for permission review, for example low.",
-          "default",
-        ),
-        textRow(
-          "timeoutMs",
-          "Timeout (ms)",
-          "Per-model review timeout from 100 to 300000 milliseconds.",
-          "30000",
-          true,
-        ),
-        textRow(
-          "userMessageCount",
-          "Recent user messages",
-          "How many recent user messages the reviewer sees, from 1 to 20.",
-          "8",
-          true,
-        ),
-        switchRow(
-          "sessionApprovals",
-          "Session approvals",
-          "Reuse guarded, narrow approvals for the current session.",
-        ),
-        switchRow(
-          "askOnUncertainty",
-          "Ask on uncertainty",
-          "Show a permission prompt when the reviewer needs a human to clarify scope or authorization.",
-        ),
-        switchRow(
-          "scriptInspection",
-          "Script inspection",
-          "Send the contents of local scripts a shell command would run to the reviewer.",
-        ),
-        textRow(
-          "maxScriptChars",
-          "Max script chars",
-          "Maximum characters read from each script, from 1000 to 100000.",
-          "16000",
-          true,
-        ),
-        switchRow(
-          "shadow",
-          "Shadow mode",
-          "Evaluate and record decisions without answering permission requests.",
-        ),
-        switchRow(
-          "debug",
-          "Decision diagnostics",
-          "Record privacy-minimized decisions to the diagnostics file.",
-        ),
+      ui.col({ gap: 12, w: "full" }, [
+        ui.settingsList({ title: "Reviewer", w: "full" }, [
+          textRow(
+            "model",
+            "Reviewer model",
+            "Optional provider/model override. Leave empty to use the requesting session's model.",
+            "provider/model",
+          ),
+          textRow(
+            "variant",
+            "Reviewer variant",
+            "Optional model variant for permission review, for example low.",
+            "default",
+          ),
+          textRow(
+            "timeoutMs",
+            "Timeout (ms)",
+            "Per-model review timeout from 100 to 300000 milliseconds.",
+            "30000",
+            true,
+          ),
+          textRow(
+            "userMessageCount",
+            "Recent user messages",
+            "How many recent user messages the reviewer sees, from 1 to 20.",
+            "8",
+            true,
+          ),
+        ]),
+        ui.settingsList({ title: "Permission decisions", w: "full" }, [
+          switchRow(
+            "sessionApprovals",
+            "Session approvals",
+            "Reuse guarded, narrow approvals for the current session.",
+          ),
+          switchRow(
+            "askOnUncertainty",
+            "Ask on uncertainty",
+            "Show a permission prompt when the reviewer needs a human to clarify scope or authorization.",
+          ),
+          switchRow(
+            "scriptInspection",
+            "Script inspection",
+            "Send the contents of local scripts a shell command would run to the reviewer.",
+          ),
+          textRow(
+            "maxScriptChars",
+            "Max script chars",
+            "Maximum characters read from each script, from 1000 to 100000.",
+            "16000",
+            true,
+          ),
+          switchRow(
+            "shadow",
+            "Shadow mode",
+            "Evaluate and record decisions without answering permission requests.",
+          ),
+        ]),
+        ui.settingsList({ title: "Diagnostics", w: "full" }, [
+          switchRow(
+            "debug",
+            "Decision diagnostics",
+            "Record privacy-minimized decisions to the diagnostics file.",
+          ),
+        ]),
       ]),
     ]
     if (view.debugPath) {
