@@ -84,6 +84,7 @@ For each supported permission request, Auto Permissions combines deterministic s
 - Broad boundary globs such as `/tmp/*` are not treated as the requested scope when the tool input identifies a precise target; the reviewer evaluates the actual operation and latest user request.
 - The reviewer is tuned for unattended agents. By default, it must approve or deny. With `askOnUncertainty` enabled, it can ask a human to clarify the scope or authorization.
 - If a dedicated reviewer model times out, errors, or returns an invalid decision, the plugin tries `fallbackModel` (if configured), then the requesting session's model once, preserving that session model's variant. It does not retry the same provider/model, and a valid denial never triggers fallback.
+- A primary model quota or rate-limit failure puts that model in a one-hour cooldown, so later reviews skip it and use the fallback while the cooldown lasts.
 - If no fallback is available or both attempts fail, the request is rejected automatically. The main agent is told that no safety decision was reached, that execution remains blocked, and that it may retry the same action once so a fresh review can run. A technical failure is never presented as a safety denial.
 - Reviewer sessions are hidden and cannot execute real tools. They deny all permissions, except that OpenCode free-tier models keep an unreachable `read` allow rule because the free-tier gateway rejects requests that omit the read tool.
 - Denial continuations are only delivered to resolved root sessions. A denied subagent stays terminated instead of being resumed after its parent task handle has already ended; unknown parentage also fails closed.
@@ -137,7 +138,7 @@ The plugin tuple accepts these options:
 | Option | Default | Description |
 | --- | --- | --- |
 | `model` | Requesting session model | Optional dedicated reviewer model in `provider/model` form. |
-| `fallbackModel` | Requesting session model | Optional fallback model in `provider/model` form, tried after the primary model times out, errors (including quota exhaustion), or returns an invalid decision. |
+| `fallbackModel` | Requesting session model | Optional fallback model in `provider/model` form, tried after the primary model times out, errors (including quota exhaustion), or returns an invalid decision. After a primary quota or rate-limit failure, the primary is skipped for one hour. |
 | `variant` | Selected model's default | Optional reviewer-only model variant. Use `"low"` when supported for faster decisions. |
 | `sessionApprovals` | `true` | Reuse guarded, pattern-specific approvals immediately for the current session. Set `false` for one-time approvals only. |
 | `timeoutMs` | `30000` | Per-model timeout from 100 to 300,000 milliseconds. A fallback gets its own budget, so two model attempts can take up to 10 minutes at the maximum (plus context/reply overhead). Raise this for slow local models. |

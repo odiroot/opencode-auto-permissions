@@ -9513,6 +9513,8 @@ function closingQuote(command, start, substitutions) {
 }
 
 // src/reviewer.ts
+var MODEL_COOLDOWN_MS = 60 * 60 * 1000;
+var QUOTA_ERROR = /quota|rate[\s_-]*limit|too[\s_-]*many[\s_-]*requests|usage[\s_-]*limit|resource[\s_-]*exhausted|insufficient[\s_-]*(?:quota|credits?|balance)|credit balance|billing|payment required/i;
 function installReviewer(context, overrides = {}) {
   const initialConfig = parseConfig(context.options);
   const readConfig = overrides.getConfig ?? (() => initialConfig);
@@ -9520,6 +9522,7 @@ function installReviewer(context, overrides = {}) {
   const inFlight = new Map;
   const sharedReviews = new Map;
   const sessionApprovals = new Set;
+  const modelCooldowns = new Map;
   const sharedReviewController = new AbortController;
   const configuredProtocols = overrides.protocols ?? ["stable", "v2"];
   const protocols = new Set(configuredProtocols);
@@ -9549,7 +9552,7 @@ function installReviewer(context, overrides = {}) {
     const startedAt = performance.now();
     writeReceived(config, asked);
     inFlight.set(asked.id, controller);
-    reviewAndReply(context, client, config, asked, controller.signal, overrides, startedAt, sharedReviews, sessionApprovals, sharedReviewController.signal).catch(async (error) => {
+    reviewAndReply(context, client, config, asked, controller.signal, overrides, startedAt, sharedReviews, sessionApprovals, modelCooldowns, sharedReviewController.signal).catch(async (error) => {
       if (controller.signal.aborted)
         return;
       await rejectAfterFailure(context, client, config, asked, startedAt, error, overrides);
@@ -9568,7 +9571,7 @@ function installReviewer(context, overrides = {}) {
     const startedAt = performance.now();
     writeReceived(config, asked);
     inFlight.set(asked.id, controller);
-    reviewAndReply(context, client, config, asked, controller.signal, overrides, startedAt, sharedReviews, sessionApprovals, sharedReviewController.signal).catch(async (error) => {
+    reviewAndReply(context, client, config, asked, controller.signal, overrides, startedAt, sharedReviews, sessionApprovals, modelCooldowns, sharedReviewController.signal).catch(async (error) => {
       if (controller.signal.aborted)
         return;
       await rejectAfterFailure(context, client, config, asked, startedAt, error, overrides);
@@ -9596,6 +9599,7 @@ function installEvaluateReviewer(context, register, getConfig) {
   const client = new OpenCodeClientAdapter(context.client, () => readConfig().askOnUncertainty);
   const sharedReviews = new Map;
   const sessionApprovals = new Set;
+  const modelCooldowns = new Map;
   const controller = new AbortController;
   let registration;
   let disposed = false;
@@ -9610,7 +9614,7 @@ function installEvaluateReviewer(context, register, getConfig) {
     if (controller.signal.aborted)
       return;
     const config = readConfig();
-    await evaluatePermission(context, { config, client, sharedReviews, sessionApprovals, overrides: {}, signal: controller.signal }, evaluation, controller.signal, performance.now());
+    await evaluatePermission(context, { config, client, sharedReviews, sessionApprovals, modelCooldowns, overrides: {}, signal: controller.signal }, evaluation, controller.signal, performance.now());
   }).then((value) => {
     if (disposed) {
       value.dispose();
@@ -9684,7 +9688,7 @@ function evaluationSource(value) {
   return typeof callID === "string" && callID ? { type: "tool", messageID: value.messageID, callID } : undefined;
 }
 async function reviewRequest(context, runtime, request, parentSignal, startedAt) {
-  const { config, client, sharedReviews, sessionApprovals, overrides, signal } = runtime;
+  const { config, client, sharedReviews, sessionApprovals, modelCooldowns, overrides, signal } = runtime;
   const input = await collectReviewInput(context, request, config.userMessageCount);
   if (parentSignal.aborted)
     return null;
@@ -9739,7 +9743,7 @@ async function reviewRequest(context, runtime, request, parentSignal, startedAt)
   const reviewKey = concurrentReviewKey(request, input);
   let shared = sharedReviews.get(reviewKey);
   if (!policyDecision && !cachedDecision && !shared) {
-    shared = modelDecision(context, client, config, input, signal);
+    shared = modelDecision(context, client, config, input, signal, modelCooldowns);
     sharedReviews.set(reviewKey, shared);
     shared.finally(() => {
       if (sharedReviews.get(reviewKey) === shared)
@@ -9762,8 +9766,8 @@ async function reviewRequest(context, runtime, request, parentSignal, startedAt)
   }
   return { decision, input, source };
 }
-async function reviewAndReply(context, client, config, request, parentSignal, overrides, startedAt, sharedReviews, sessionApprovals, sharedReviewSignal) {
-  const reviewed = await reviewRequest(context, { config, client, sharedReviews, sessionApprovals, overrides, signal: sharedReviewSignal }, request, parentSignal, startedAt);
+async function reviewAndReply(context, client, config, request, parentSignal, overrides, startedAt, sharedReviews, sessionApprovals, modelCooldowns, sharedReviewSignal) {
+  const reviewed = await reviewRequest(context, { config, client, sharedReviews, sessionApprovals, modelCooldowns, overrides, signal: sharedReviewSignal }, request, parentSignal, startedAt);
   if (!reviewed || parentSignal.aborted)
     return;
   const { decision, input, source } = reviewed;
@@ -9917,7 +9921,7 @@ function cancelReview(config, inFlight, requestID) {
   });
   controller.abort("permission resolved");
 }
-async function modelDecision(context, client, config, input, parentSignal) {
+async function modelDecision(context, client, config, input, parentSignal, modelCooldowns) {
   const inheritedModel = input.context.model;
   const candidates = [];
   const addCandidate = (model) => {
@@ -9930,8 +9934,22 @@ async function modelDecision(context, client, config, input, parentSignal) {
   addCandidate(config.model ? inheritedModel : undefined);
   if (candidates.length === 0)
     throw new Error("Auto Permissions could not determine the requesting session model");
+  const now = Date.now();
+  const available = candidates.filter((model) => {
+    const key = modelKey(model);
+    const until = modelCooldowns.get(key);
+    if (until === undefined)
+      return true;
+    if (until <= now) {
+      modelCooldowns.delete(key);
+      return true;
+    }
+    return false;
+  });
+  if (available.length === 0)
+    throw new Error("Reviewer model is cooling down after a quota error");
   let lastError;
-  for (const [index, model] of candidates.entries()) {
+  for (const [index, model] of available.entries()) {
     if (parentSignal.aborted)
       throw new DOMException("Review cancelled", "AbortError");
     const diagnostic = {
@@ -9965,6 +9983,9 @@ async function modelDecision(context, client, config, input, parentSignal) {
         failureCategory: failureCategory(error),
         errorMessage: describeError(error).message
       });
+      if (model === candidates[0] && candidates.length > 1 && isQuotaError(error)) {
+        modelCooldowns.set(modelKey(model), Date.now() + MODEL_COOLDOWN_MS);
+      }
       lastError = error;
     }
   }
@@ -10009,6 +10030,16 @@ async function singleModelDecision(client, config, input, parentSignal, model) {
 }
 function sameModelId(left, right) {
   return left.providerID === right.providerID && left.id === right.id;
+}
+function modelKey(model) {
+  return `${model.providerID}/${model.id}`;
+}
+function isQuotaError(error) {
+  const described = describeError(error);
+  const status = Number(described.status);
+  if (status === 429 || status === 402)
+    return true;
+  return QUOTA_ERROR.test([described.message, described.code, described.tag].filter(Boolean).join(" "));
 }
 
 // src/settings.ts

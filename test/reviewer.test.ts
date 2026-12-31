@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, setSystemTime, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -414,6 +414,92 @@ describe("installReviewer", () => {
         { providerID: "paid", id: "stable" },
       ])
       expect(app.replies.map((reply) => reply.reply)).toEqual(["once"])
+    } finally {
+      dispose()
+    }
+  })
+
+  test("skips the primary model for an hour after a quota failure", async () => {
+    setSystemTime(new Date("2026-01-01T00:00:00.000Z"))
+    const app = harness({ model: "free/fast", fallbackModel: "paid/stable" })
+    const models: Parameters<ReviewerClient["generate"]>[0]["model"][] = []
+    app.client.generate = async ({ model }) => {
+      models.push(model)
+      if (model.providerID === "free") throw Object.assign(new Error("quota exceeded"), { status: 429 })
+      return { decision: "allow", reasonCode: "requested_action", reason: "The user requested this action." }
+    }
+    const dispose = installReviewer(app.context, { client: app.client })
+    try {
+      app.requests.push(request("git push origin one", "v2", "per_1"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      app.requests.push(request("git push origin two", "v2", "per_2"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(models).toEqual([
+        { providerID: "free", id: "fast" },
+        { providerID: "paid", id: "stable" },
+        { providerID: "paid", id: "stable" },
+      ])
+      expect(app.replies.map((reply) => reply.reply)).toEqual(["once", "once"])
+
+      setSystemTime(new Date("2026-01-01T01:00:01.000Z"))
+      app.requests.push(request("git push origin three", "v2", "per_3"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(models.slice(3)).toEqual([
+        { providerID: "free", id: "fast" },
+        { providerID: "paid", id: "stable" },
+      ])
+    } finally {
+      dispose()
+      setSystemTime()
+    }
+  })
+
+  test("does not cool down the primary model after a non-quota failure", async () => {
+    const app = harness({ model: "free/fast", fallbackModel: "paid/stable" })
+    const models: Parameters<ReviewerClient["generate"]>[0]["model"][] = []
+    app.client.generate = async ({ model }) => {
+      models.push(model)
+      if (model.providerID === "free") throw new Error("provider unavailable")
+      return { decision: "allow", reasonCode: "requested_action", reason: "The user requested this action." }
+    }
+    const dispose = installReviewer(app.context, { client: app.client })
+    try {
+      app.requests.push(request("git push origin one", "v2", "per_1"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      app.requests.push(request("git push origin two", "v2", "per_2"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(models).toEqual([
+        { providerID: "free", id: "fast" },
+        { providerID: "paid", id: "stable" },
+        { providerID: "free", id: "fast" },
+        { providerID: "paid", id: "stable" },
+      ])
+    } finally {
+      dispose()
+    }
+  })
+
+  test("keeps retrying when there is no alternative reviewer model", async () => {
+    const app = harness({})
+    let calls = 0
+    app.client.generate = async () => {
+      calls++
+      throw new Error("quota exceeded")
+    }
+    const dispose = installReviewer(app.context, { client: app.client })
+    try {
+      app.requests.push(request("git push origin one", "v2", "per_1"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      app.requests.push(request("git push origin two", "v2", "per_2"))
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(calls).toBe(2)
     } finally {
       dispose()
     }
