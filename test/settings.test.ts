@@ -7,6 +7,7 @@ import { SettingsStore, settingsPath, watchSettings, type SettingsValues } from 
 
 const defaults: SettingsValues = {
   model: "",
+  fallbackModel: "",
   variant: "",
   timeoutMs: 30_000,
   userMessageCount: 8,
@@ -34,6 +35,7 @@ describe("settings file", () => {
       const result = await store.save({
         ...defaults,
         model: "reviewer/fast",
+        fallbackModel: "reviewer/paid",
         shadow: true,
         askOnUncertainty: true,
         scriptInspection: true,
@@ -41,12 +43,14 @@ describe("settings file", () => {
       })
       expect(result.ok).toBeTrue()
       expect(store.config.model).toEqual({ providerID: "reviewer", id: "fast" })
+      expect(store.config.fallbackModel).toEqual({ providerID: "reviewer", id: "paid" })
       expect(store.config.shadow).toBeTrue()
       expect(store.config.askOnUncertainty).toBeTrue()
       expect(store.config.scriptInspection).toBeTrue()
       expect(store.config.maxScriptChars).toBe(20_000)
       expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
         model: "reviewer/fast",
+        fallbackModel: "reviewer/paid",
         maxScriptChars: 20_000,
         shadow: true,
         askOnUncertainty: true,

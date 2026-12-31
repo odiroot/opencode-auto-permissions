@@ -5,6 +5,7 @@ const RPC_ID = "opencode.auto-permissions"
 
 type Values = {
   model: string
+  fallbackModel: string
   variant: string
   timeoutMs: number
   userMessageCount: number
@@ -33,6 +34,7 @@ function rpcOutput<T>(body: unknown): T | undefined {
 
 type Draft = {
   model: string
+  fallbackModel: string
   variant: string
   timeoutMs: string
   userMessageCount: string
@@ -49,6 +51,7 @@ type Field = { editor: any; last: string; connection: any; change: (text: string
 function draftFrom(values: Values): Draft {
   return {
     model: values.model,
+    fallbackModel: values.fallbackModel,
     variant: values.variant,
     timeoutMs: String(values.timeoutMs),
     userMessageCount: String(values.userMessageCount),
@@ -64,6 +67,7 @@ function draftFrom(values: Values): Draft {
 function toValues(draft: Draft): Values {
   return {
     model: draft.model,
+    fallbackModel: draft.fallbackModel,
     variant: draft.variant,
     timeoutMs: Number(draft.timeoutMs),
     userMessageCount: Number(draft.userMessageCount),
@@ -213,7 +217,7 @@ export default plugin.defineWindow((ctx: any) => {
   }
 
   function textRow(
-    key: "model" | "variant" | "timeoutMs" | "userMessageCount" | "maxScriptChars",
+    key: "model" | "fallbackModel" | "variant" | "timeoutMs" | "userMessageCount" | "maxScriptChars",
     title: string,
     description: string,
     placeholder: string,
@@ -293,6 +297,12 @@ export default plugin.defineWindow((ctx: any) => {
             "model",
             "Reviewer model",
             "Optional provider/model override. Leave empty to use the requesting session's model.",
+            "provider/model",
+          ),
+          textRow(
+            "fallbackModel",
+            "Fallback model",
+            "Optional provider/model tried after the primary reviewer model fails, for example on quota exhaustion.",
             "provider/model",
           ),
           textRow(
@@ -406,6 +416,7 @@ export default plugin.defineWindow((ctx: any) => {
     icon: "settings",
     entries: [
       { id: "model", title: "Reviewer model", description: "provider/model", keywords: "auto permissions reviewer" },
+      { id: "fallbackModel", title: "Fallback model", description: "provider/model after failure", keywords: "auto permissions reviewer fallback" },
       { id: "variant", title: "Reviewer variant", description: "model variant", keywords: "auto permissions" },
       { id: "sessionApprovals", title: "Session approvals", description: "Reuse narrow approvals", keywords: "auto permissions" },
       { id: "askOnUncertainty", title: "Ask on uncertainty", description: "Prompt when reviewer is unsure", keywords: "auto permissions" },

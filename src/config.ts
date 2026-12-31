@@ -9,6 +9,8 @@ const DEFAULT_MAX_SCRIPT_CHARS = 16_000
 export interface Config {
   model: ReviewModel | undefined
   modelLabel: string | undefined
+  fallbackModel: ReviewModel | undefined
+  fallbackModelLabel: string | undefined
   variant: string | undefined
   timeoutMs: number
   userMessageCount: number
@@ -45,12 +47,16 @@ export function readConfig(options: Readonly<Record<string, unknown>>): ConfigRe
   const issues: ConfigIssue[] = []
   const issue = (key: string, message: string) => issues.push({ key, message })
   const modelValue = options.model
+  const fallbackModelValue = options.fallbackModel
   const variant = parseVariant(options.variant, issue)
-  const model = parseModel(modelValue, issue)
+  const model = parseModel(modelValue, "model", issue)
+  const fallbackModel = parseModel(fallbackModelValue, "fallbackModel", issue)
   return {
     config: {
       model: model ? { ...model, ...(variant ? { variant } : {}) } : undefined,
       modelLabel: model && typeof modelValue === "string" ? modelValue : undefined,
+      fallbackModel,
+      fallbackModelLabel: fallbackModel && typeof fallbackModelValue === "string" ? fallbackModelValue : undefined,
       variant,
       timeoutMs: boundedInteger(options.timeoutMs, DEFAULT_TIMEOUT_MS, 100, MAX_TIMEOUT_MS, "timeoutMs", issue),
       userMessageCount: boundedInteger(
@@ -80,22 +86,26 @@ export function readConfig(options: Readonly<Record<string, unknown>>): ConfigRe
   }
 }
 
-function parseModel(value: unknown, issue: (key: string, message: string) => void): ReviewModel | undefined {
+function parseModel(
+  value: unknown,
+  key: "model" | "fallbackModel",
+  issue: (key: string, message: string) => void,
+): ReviewModel | undefined {
   if (value === undefined) return undefined
-  const message = 'Auto Permissions model must use "provider/model" form'
+  const message = `Auto Permissions ${key} must use "provider/model" form`
   if (typeof value !== "string" || !value.trim()) {
-    issue("model", message)
+    issue(key, message)
     return undefined
   }
   const slash = value.indexOf("/")
   if (slash < 1 || slash === value.length - 1) {
-    issue("model", message)
+    issue(key, message)
     return undefined
   }
   const providerID = value.slice(0, slash).trim()
   const id = value.slice(slash + 1).trim()
   if (!providerID || !id) {
-    issue("model", message)
+    issue(key, message)
     return undefined
   }
   return { providerID, id }

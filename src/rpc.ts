@@ -14,6 +14,7 @@ const valuesSchema = {
   type: "object",
   properties: {
     model: { type: "string" },
+    fallbackModel: { type: "string" },
     variant: { type: "string" },
     timeoutMs: { type: "number" },
     userMessageCount: { type: "number" },
@@ -26,6 +27,7 @@ const valuesSchema = {
   },
   required: [
     "model",
+    "fallbackModel",
     "variant",
     "timeoutMs",
     "userMessageCount",

@@ -13,6 +13,7 @@ var valuesSchema = {
   type: "object",
   properties: {
     model: { type: "string" },
+    fallbackModel: { type: "string" },
     variant: { type: "string" },
     timeoutMs: { type: "number" },
     userMessageCount: { type: "number" },
@@ -25,6 +26,7 @@ var valuesSchema = {
   },
   required: [
     "model",
+    "fallbackModel",
     "variant",
     "timeoutMs",
     "userMessageCount",

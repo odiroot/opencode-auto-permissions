@@ -6,6 +6,7 @@ import { configIssues, parseConfig, readConfig, type Config, type ConfigIssue } 
 
 const EDITABLE_KEYS = [
   "model",
+  "fallbackModel",
   "variant",
   "timeoutMs",
   "userMessageCount",
@@ -21,6 +22,7 @@ const FILE_KEYS = [...EDITABLE_KEYS, "runtime"] as const
 
 const DEFAULTS: Record<EditableKey, unknown> = {
   model: undefined,
+  fallbackModel: undefined,
   variant: undefined,
   timeoutMs: 30_000,
   userMessageCount: 8,
@@ -34,6 +36,7 @@ const DEFAULTS: Record<EditableKey, unknown> = {
 
 export interface SettingsValues {
   model: string
+  fallbackModel: string
   variant: string
   timeoutMs: number
   userMessageCount: number
@@ -140,6 +143,7 @@ function viewFor(
   return {
     values: {
       model: config.modelLabel ?? "",
+      fallbackModel: config.fallbackModelLabel ?? "",
       variant: config.variant ?? "",
       timeoutMs: config.timeoutMs,
       userMessageCount: config.userMessageCount,
@@ -177,7 +181,7 @@ function patchIssues(input: SettingsPatch): ConfigIssue[] {
       return
     }
     const value = (input as Record<string, unknown>)[key]
-    if (key === "model" || key === "variant") {
+    if (key === "model" || key === "fallbackModel" || key === "variant") {
       if (typeof value !== "string") {
         issues.push({ key, message: `Auto Permissions ${key} must be a string` })
         return
@@ -202,6 +206,7 @@ function patchIssues(input: SettingsPatch): ConfigIssue[] {
 function patchRaw(input: SettingsPatch): Record<string, unknown> {
   const raw: Record<string, unknown> = {}
   if (typeof input.model === "string" && input.model.trim()) raw.model = input.model.trim()
+  if (typeof input.fallbackModel === "string" && input.fallbackModel.trim()) raw.fallbackModel = input.fallbackModel.trim()
   if (typeof input.variant === "string" && input.variant.trim()) raw.variant = input.variant.trim()
   const keys = ["timeoutMs", "userMessageCount", "maxScriptChars", "shadow", "askOnUncertainty", "sessionApprovals", "scriptInspection", "debug"] as const
   keys.forEach((key) => {

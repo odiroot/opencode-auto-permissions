@@ -352,6 +352,73 @@ describe("installReviewer", () => {
     }
   })
 
+  test("tries the configured fallback model before the session model", async () => {
+    const app = harness({ model: "free/fast", fallbackModel: "paid/stable" })
+    const models: Parameters<ReviewerClient["generate"]>[0]["model"][] = []
+    app.client.generate = async ({ model }) => {
+      models.push(model)
+      if (model.providerID !== "paid") throw new Error("quota exceeded")
+      return { decision: "allow", reasonCode: "requested_action", reason: "The user requested this action." }
+    }
+    app.requests.push(request("git push origin feature"))
+    const dispose = installReviewer(app.context, { client: app.client })
+    try {
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(models).toEqual([
+        { providerID: "free", id: "fast" },
+        { providerID: "paid", id: "stable" },
+      ])
+      expect(app.replies.map((reply) => reply.reply)).toEqual(["once"])
+    } finally {
+      dispose()
+    }
+  })
+
+  test("skips a fallback model that matches the primary", async () => {
+    const app = harness({ model: "free/fast", fallbackModel: "free/fast" })
+    const models: Parameters<ReviewerClient["generate"]>[0]["model"][] = []
+    app.client.generate = async ({ model }) => {
+      models.push(model)
+      throw new Error("quota exceeded")
+    }
+    app.requests.push(request("git push origin feature"))
+    const dispose = installReviewer(app.context, { client: app.client })
+    try {
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(models).toEqual([
+        { providerID: "free", id: "fast" },
+        { providerID: "example", id: "main" },
+      ])
+    } finally {
+      dispose()
+    }
+  })
+
+  test("uses the fallback model when no reviewer model is configured", async () => {
+    const app = harness({ fallbackModel: "paid/stable" })
+    const models: Parameters<ReviewerClient["generate"]>[0]["model"][] = []
+    app.client.generate = async ({ model }) => {
+      models.push(model)
+      if (model.providerID === "example") throw new Error("quota exceeded")
+      return { decision: "allow", reasonCode: "requested_action", reason: "The user requested this action." }
+    }
+    app.requests.push(request("git push origin feature"))
+    const dispose = installReviewer(app.context, { client: app.client })
+    try {
+      app.emit("permission.v2.asked", app.requests[0])
+      await settle()
+      expect(models).toEqual([
+        { providerID: "example", id: "main" },
+        { providerID: "paid", id: "stable" },
+      ])
+      expect(app.replies.map((reply) => reply.reply)).toEqual(["once"])
+    } finally {
+      dispose()
+    }
+  })
+
   test("falls back even when the primary ignores its abort signal", async () => {
     const app = harness({ model: "reviewer/fast", timeoutMs: 100 })
     let calls = 0

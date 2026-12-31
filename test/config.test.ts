@@ -6,6 +6,8 @@ describe("parseConfig", () => {
     expect(parseConfig({ model: "cloudflare-workers-ai/@cf/deepseek-ai/deepseek-v4-flash-0731" })).toEqual({
       model: { providerID: "cloudflare-workers-ai", id: "@cf/deepseek-ai/deepseek-v4-flash-0731" },
       modelLabel: "cloudflare-workers-ai/@cf/deepseek-ai/deepseek-v4-flash-0731",
+      fallbackModel: undefined,
+      fallbackModelLabel: undefined,
       variant: undefined,
       timeoutMs: 30_000,
       userMessageCount: 8,
@@ -35,8 +37,22 @@ describe("parseConfig", () => {
     expect(() => parseConfig({ model: "a/b", variant: "" })).toThrow(/variant/)
   })
 
+  test("parses an optional fallback model", () => {
+    expect(parseConfig({ model: "free/one", fallbackModel: "paid/two" })).toMatchObject({
+      fallbackModel: { providerID: "paid", id: "two" },
+      fallbackModelLabel: "paid/two",
+    })
+    expect(() => parseConfig({ fallbackModel: "bad" })).toThrow(/fallbackModel/)
+  })
+
   test("inherits the requesting session model by default", () => {
-    expect(parseConfig({})).toMatchObject({ model: undefined, modelLabel: undefined, variant: undefined })
+    expect(parseConfig({})).toMatchObject({
+      model: undefined,
+      modelLabel: undefined,
+      fallbackModel: undefined,
+      fallbackModelLabel: undefined,
+      variant: undefined,
+    })
   })
 
   test.each([{ model: "" }, { model: "deepseek-v4-flash-0731" }, { model: "/deepseek-v4-flash-0731" }, { model: "provider/" }])(

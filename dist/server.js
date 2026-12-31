@@ -8932,12 +8932,16 @@ function readConfig(options) {
   const issues = [];
   const issue = (key, message) => issues.push({ key, message });
   const modelValue = options.model;
+  const fallbackModelValue = options.fallbackModel;
   const variant = parseVariant(options.variant, issue);
-  const model = parseModel(modelValue, issue);
+  const model = parseModel(modelValue, "model", issue);
+  const fallbackModel = parseModel(fallbackModelValue, "fallbackModel", issue);
   return {
     config: {
       model: model ? { ...model, ...variant ? { variant } : {} } : undefined,
       modelLabel: model && typeof modelValue === "string" ? modelValue : undefined,
+      fallbackModel,
+      fallbackModelLabel: fallbackModel && typeof fallbackModelValue === "string" ? fallbackModelValue : undefined,
       variant,
       timeoutMs: boundedInteger(options.timeoutMs, DEFAULT_TIMEOUT_MS, 100, MAX_TIMEOUT_MS, "timeoutMs", issue),
       userMessageCount: boundedInteger(options.userMessageCount, DEFAULT_USER_MESSAGE_COUNT, 1, 20, "userMessageCount", issue),
@@ -8952,23 +8956,23 @@ function readConfig(options) {
     issues
   };
 }
-function parseModel(value, issue) {
+function parseModel(value, key, issue) {
   if (value === undefined)
     return;
-  const message = 'Auto Permissions model must use "provider/model" form';
+  const message = `Auto Permissions ${key} must use "provider/model" form`;
   if (typeof value !== "string" || !value.trim()) {
-    issue("model", message);
+    issue(key, message);
     return;
   }
   const slash = value.indexOf("/");
   if (slash < 1 || slash === value.length - 1) {
-    issue("model", message);
+    issue(key, message);
     return;
   }
   const providerID = value.slice(0, slash).trim();
   const id = value.slice(slash + 1).trim();
   if (!providerID || !id) {
-    issue("model", message);
+    issue(key, message);
     return;
   }
   return { providerID, id };
@@ -9916,14 +9920,14 @@ function cancelReview(config, inFlight, requestID) {
 async function modelDecision(context, client, config, input, parentSignal) {
   const inheritedModel = input.context.model;
   const candidates = [];
-  if (config.model) {
-    candidates.push(config.model);
-    if (inheritedModel && !sameModelId(inheritedModel, config.model)) {
-      candidates.push(inheritedModel);
-    }
-  } else if (inheritedModel) {
-    candidates.push({ ...inheritedModel, ...config.variant ? { variant: config.variant } : {} });
-  }
+  const addCandidate = (model) => {
+    if (!model || candidates.some((candidate) => sameModelId(candidate, model)))
+      return;
+    candidates.push(model);
+  };
+  addCandidate(config.model ?? (inheritedModel ? { ...inheritedModel, ...config.variant ? { variant: config.variant } : {} } : undefined));
+  addCandidate(config.fallbackModel);
+  addCandidate(config.model ? inheritedModel : undefined);
   if (candidates.length === 0)
     throw new Error("Auto Permissions could not determine the requesting session model");
   let lastError;
@@ -10014,6 +10018,7 @@ import { homedir as homedir3 } from "os";
 import { dirname as dirname2, join as join3, resolve as resolve3 } from "path";
 var EDITABLE_KEYS = [
   "model",
+  "fallbackModel",
   "variant",
   "timeoutMs",
   "userMessageCount",
@@ -10027,6 +10032,7 @@ var EDITABLE_KEYS = [
 var FILE_KEYS = [...EDITABLE_KEYS, "runtime"];
 var DEFAULTS = {
   model: undefined,
+  fallbackModel: undefined,
   variant: undefined,
   timeoutMs: 30000,
   userMessageCount: 8,
@@ -10096,6 +10102,7 @@ function viewFor(options, file, path) {
   return {
     values: {
       model: config.modelLabel ?? "",
+      fallbackModel: config.fallbackModelLabel ?? "",
       variant: config.variant ?? "",
       timeoutMs: config.timeoutMs,
       userMessageCount: config.userMessageCount,
@@ -10133,7 +10140,7 @@ function patchIssues(input) {
       return;
     }
     const value = input[key];
-    if (key === "model" || key === "variant") {
+    if (key === "model" || key === "fallbackModel" || key === "variant") {
       if (typeof value !== "string") {
         issues.push({ key, message: `Auto Permissions ${key} must be a string` });
         return;
@@ -10160,6 +10167,8 @@ function patchRaw(input) {
   const raw = {};
   if (typeof input.model === "string" && input.model.trim())
     raw.model = input.model.trim();
+  if (typeof input.fallbackModel === "string" && input.fallbackModel.trim())
+    raw.fallbackModel = input.fallbackModel.trim();
   if (typeof input.variant === "string" && input.variant.trim())
     raw.variant = input.variant.trim();
   const keys = ["timeoutMs", "userMessageCount", "maxScriptChars", "shadow", "askOnUncertainty", "sessionApprovals", "scriptInspection", "debug"];
@@ -10295,6 +10304,7 @@ var valuesSchema = {
   type: "object",
   properties: {
     model: { type: "string" },
+    fallbackModel: { type: "string" },
     variant: { type: "string" },
     timeoutMs: { type: "number" },
     userMessageCount: { type: "number" },
@@ -10307,6 +10317,7 @@ var valuesSchema = {
   },
   required: [
     "model",
+    "fallbackModel",
     "variant",
     "timeoutMs",
     "userMessageCount",

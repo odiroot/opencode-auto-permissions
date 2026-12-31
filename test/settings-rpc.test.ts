@@ -7,6 +7,7 @@ import { registerSettingsRpc } from "../src/settings-rpc.ts"
 
 const defaults: SettingsValues = {
   model: "",
+  fallbackModel: "",
   variant: "",
   timeoutMs: 30_000,
   userMessageCount: 8,
@@ -41,9 +42,10 @@ describe("settings RPC", () => {
       expect((await handlers.settings({})).values).toEqual(defaults)
 
       const saved = await handlers.saveSettings({
-        patch: { shadow: true, askOnUncertainty: true, scriptInspection: true },
+        patch: { fallbackModel: "reviewer/paid", shadow: true, askOnUncertainty: true, scriptInspection: true },
       })
       expect(saved.ok).toBeTrue()
+      expect(saved.view.values.fallbackModel).toBe("reviewer/paid")
       expect(saved.view.values.askOnUncertainty).toBeTrue()
       expect(saved.view.values.scriptInspection).toBeTrue()
       expect(changed).toBe(1)

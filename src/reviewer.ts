@@ -575,15 +575,17 @@ async function modelDecision(
 ): Promise<Decision> {
   const inheritedModel = input.context.model
   const candidates: ReviewModel[] = []
-  if (config.model) {
-    candidates.push(config.model)
-    if (inheritedModel && !sameModelId(inheritedModel, config.model)) {
-      // Reviewer-only variants may not exist on the session's provider.
-      candidates.push(inheritedModel)
-    }
-  } else if (inheritedModel) {
-    candidates.push({ ...inheritedModel, ...(config.variant ? { variant: config.variant } : {}) })
+  const addCandidate = (model: ReviewModel | undefined) => {
+    if (!model || candidates.some((candidate) => sameModelId(candidate, model))) return
+    candidates.push(model)
   }
+  addCandidate(
+    config.model
+      ?? (inheritedModel ? { ...inheritedModel, ...(config.variant ? { variant: config.variant } : {}) } : undefined),
+  )
+  addCandidate(config.fallbackModel)
+  // Reviewer-only variants may not exist on the session's provider.
+  addCandidate(config.model ? inheritedModel : undefined)
   if (candidates.length === 0) throw new Error("Auto Permissions could not determine the requesting session model")
 
   let lastError: unknown
@@ -619,11 +621,12 @@ async function modelDecision(
 }
 
 /**
- * Tries the dedicated reviewer model first and falls back to the requesting
- * session's model once when that model times out, errors, or returns an
- * invalid decision. A valid deny verdict is authoritative and never retried
- * on another model. Each attempt receives the full timeout budget so a slow
- * primary does not consume the fallback's window.
+ * Tries the dedicated reviewer model first, then the configured fallback
+ * model, then the requesting session's model when a model times out, errors,
+ * or returns an invalid decision. Duplicate models are skipped. A valid deny
+ * verdict is authoritative and never retried on another model. Each attempt
+ * receives the full timeout budget so a slow primary does not consume the
+ * next model's window.
  */
 async function singleModelDecision(
   client: ReviewerClient,
