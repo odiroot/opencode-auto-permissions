@@ -16,6 +16,9 @@
     "url": "https://github.com/hueyexe/opencode-auto-permissions/issues"
   },
   "main": "./dist/server.js",
+  "bin": {
+    "auto-permissions-diagnostics": "./dist/diagnostics-viewer.js"
+  },
   "exports": {
     ".": "./dist/server.js",
     "./server": "./dist/v1-server.js",
@@ -30,7 +33,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "bun scripts/sync-gui-version.ts && rm -rf dist && bun build src/server.ts src/tui.ts src/v1-server.ts src/rpc.ts --outdir dist --target bun --format esm",
+    "build": "bun scripts/sync-gui-version.ts && rm -rf dist && bun build src/server.ts src/tui.ts src/v1-server.ts src/rpc.ts src/diagnostics-viewer.ts --outdir dist --target bun --format esm",
     "check": "tsc --noEmit && tsc -p gui/tsconfig.json --noEmit",
     "test": "bun test",
     "test:coverage": "bun test --coverage",
@@ -38,9 +41,10 @@
     "test:v2": "bun run scripts/test-runtime.ts v2",
     "verify": "bun run check && bun run test && bun run build && bun run test:package",
     "test:package": "bun test test/package.test.ts",
+    "diagnostics": "bun src/diagnostics-viewer.ts",
     "dev:prepare": "bun run build && bun scripts/dev-desktop.ts prepare",
     "dev:desktop": "bun run build && bun scripts/dev-desktop.ts launch",
-    "dev:watch": "bun build src/server.ts src/tui.ts src/v1-server.ts src/rpc.ts --outdir dist --target bun --format esm --watch",
+    "dev:watch": "bun build src/server.ts src/tui.ts src/v1-server.ts src/rpc.ts src/diagnostics-viewer.ts --outdir dist --target bun --format esm --watch",
     "dev:cli": "bun run build && bun scripts/dev-desktop.ts cli"
   },
   "keywords": [

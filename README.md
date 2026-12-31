@@ -164,6 +164,8 @@ Keep the entries in `~/.config/opencode/opencode.json` and, on older V2 betas th
 
 With `debug: true`, diagnostics are written to `$XDG_STATE_HOME/opencode/auto-permissions/decisions.jsonl` (normally `~/.local/state/opencode/auto-permissions/decisions.jsonl`). Records include action type, timing, verdict, reason, reply result, and failure category. Commands, paths, tool inputs, and conversation text are not logged.
 
+To browse the log, run `bun run diagnostics` from the repository (or `auto-permissions-diagnostics [path]` from an installed package). It prints each request with its model attempts and final decision, then follows the file and prints new requests as they complete. Use `--once` to print current entries and exit. Non-TTY output is plain text unless colors are forced with `FORCE_COLOR=1`.
+
 Access to this bounded diagnostics file is deterministically allowed by the plugin so troubleshooting cannot be blocked by speculative sensitivity concerns. This exception applies only to Auto Permissions' own `decisions.jsonl` path.
 
 Reviewer sessions are standalone rather than children of the active coding session. This keeps reviewer model and variant state isolated from the main agent and its displayed reasoning level.
